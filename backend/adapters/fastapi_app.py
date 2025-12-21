@@ -8,9 +8,13 @@ making it easier to migrate to Django if needed.
 import asyncio
 import json
 import logging
+import time
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
+
+# Rate limiting: max 20Hz (50ms between events per source)
+SSE_MIN_INTERVAL_MS = 50
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
@@ -273,6 +277,11 @@ def create_app(
             queue: asyncio.Queue[DataPoint] = asyncio.Queue(maxsize=1000)
             subscription_ids: list[str] = []
 
+            # Rate limiting: track last send time per source
+            last_sent: dict[str, float] = {}
+            # Pending points per source (keep only latest)
+            pending: dict[str, DataPoint] = {}
+
             try:
                 # Subscribe to all requested sources
                 for source_id in source_ids:
@@ -288,6 +297,7 @@ def create_app(
                 # Stream data
                 ping_interval = 30  # seconds
                 last_ping = asyncio.get_event_loop().time()
+                min_interval_sec = SSE_MIN_INTERVAL_MS / 1000.0
 
                 while True:
                     # Check if client disconnected
@@ -295,27 +305,42 @@ def create_app(
                         break
 
                     try:
-                        # Wait for data with timeout
+                        # Wait for data with short timeout
                         point = await asyncio.wait_for(
                             queue.get(),
-                            timeout=1.0,
+                            timeout=0.01,  # 10ms - check frequently
                         )
 
-                        # Send data event with metadata
+                        # Store as pending (overwrites previous for same source)
+                        pending[point.source_id] = point
+
+                    except asyncio.TimeoutError:
+                        pass
+
+                    # Flush pending points that are ready (rate limited)
+                    now = time.time()
+                    sources_to_send = []
+                    for source_id, point in pending.items():
+                        last_time = last_sent.get(source_id, 0)
+                        if now - last_time >= min_interval_sec:
+                            sources_to_send.append(source_id)
+
+                    for source_id in sources_to_send:
+                        point = pending.pop(source_id)
+                        last_sent[source_id] = now
                         yield {
                             "event": "data",
                             "data": json.dumps(point.to_dict()),
                         }
 
-                    except asyncio.TimeoutError:
-                        # Check if we need to send a ping
-                        now = asyncio.get_event_loop().time()
-                        if now - last_ping >= ping_interval:
-                            yield {
-                                "event": "ping",
-                                "data": "",
-                            }
-                            last_ping = now
+                    # Check if we need to send a ping
+                    loop_time = asyncio.get_event_loop().time()
+                    if loop_time - last_ping >= ping_interval:
+                        yield {
+                            "event": "ping",
+                            "data": "",
+                        }
+                        last_ping = loop_time
 
             finally:
                 # Cleanup subscriptions

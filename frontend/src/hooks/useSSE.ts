@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useDataStore, useSourceStore } from '../stores';
 import type { DataPoint, Source } from '../types';
 
@@ -19,6 +19,9 @@ interface UseSSEReturn {
 
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
 
+// Throttle updates to 20Hz (50ms between flushes)
+const THROTTLE_MS = 50;
+
 export function useSSE({
   sourceIds,
   enabled = true,
@@ -34,6 +37,11 @@ export function useSSE({
   const reconnectAttemptRef = useRef(0);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Throttling: batch pending data points and flush periodically
+  const pendingDataRef = useRef<Map<string, DataPoint>>(new Map());
+  const flushScheduledRef = useRef(false);
+  const lastFlushRef = useRef(0);
+
   // Stabilize sourceIds to prevent unnecessary reconnections
   const sourceIdsKey = useMemo(() => sourceIds.sort().join(','), [sourceIds]);
 
@@ -41,6 +49,49 @@ export function useSSE({
   const addDataPoint = useDataStore.getState().addDataPoint;
   const addSource = useSourceStore.getState().addSource;
   const removeSource = useSourceStore.getState().removeSource;
+
+  // Flush pending data points to the store (throttled)
+  const flushPendingData = useCallback(() => {
+    const pending = pendingDataRef.current;
+    if (pending.size === 0) {
+      flushScheduledRef.current = false;
+      return;
+    }
+
+    // Add all pending points to store in one batch
+    pending.forEach((point, sourceId) => {
+      addDataPoint(sourceId, point);
+    });
+    pending.clear();
+    lastFlushRef.current = Date.now();
+    flushScheduledRef.current = false;
+  }, [addDataPoint]);
+
+  // Schedule a flush if not already scheduled
+  const scheduleFlush = useCallback(() => {
+    if (flushScheduledRef.current) return;
+
+    const now = Date.now();
+    const timeSinceLastFlush = now - lastFlushRef.current;
+
+    if (timeSinceLastFlush >= THROTTLE_MS) {
+      // Enough time has passed, flush immediately on next animation frame
+      flushScheduledRef.current = true;
+      requestAnimationFrame(flushPendingData);
+    } else {
+      // Schedule flush after remaining throttle time
+      flushScheduledRef.current = true;
+      setTimeout(() => {
+        requestAnimationFrame(flushPendingData);
+      }, THROTTLE_MS - timeSinceLastFlush);
+    }
+  }, [flushPendingData]);
+
+  // Queue a data point (keeps only latest per source for efficiency)
+  const queueDataPoint = useCallback((sourceId: string, point: DataPoint) => {
+    pendingDataRef.current.set(sourceId, point);
+    scheduleFlush();
+  }, [scheduleFlush]);
 
   // Store callbacks in refs to avoid recreating connect
   const callbacksRef = useRef({ onError, onConnect, onDisconnect });
@@ -99,7 +150,7 @@ export function useSSE({
       callbacksRef.current.onError?.(event);
     };
 
-    // Data event
+    // Data event - queue for throttled processing
     eventSource.addEventListener('data', (event) => {
       try {
         const payload = JSON.parse(event.data);
@@ -111,7 +162,7 @@ export function useSSE({
           processed_at: payload.processed_at,
           transformed_data: payload.transformed_data,
         };
-        addDataPoint(payload.source_id, dataPoint);
+        queueDataPoint(payload.source_id, dataPoint);
       } catch (e) {
         console.error('Failed to parse SSE data event:', e);
       }
@@ -168,8 +219,10 @@ export function useSSE({
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
+      // Flush any remaining pending data on cleanup
+      flushPendingData();
     };
-  }, [enabled, sourceIdsKey]);
+  }, [enabled, sourceIdsKey, flushPendingData]);
 
   return {
     isConnected,
