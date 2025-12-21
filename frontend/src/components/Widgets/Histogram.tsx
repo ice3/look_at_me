@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react';
 import * as d3 from 'd3';
 import { D3Container } from './D3Container';
 import { useTransformedHistory } from '../../hooks/useTransformedData';
+import { useDataStore } from '../../stores';
 import type { WidgetConfig } from '../../types';
 
 interface HistogramProps {
@@ -16,19 +17,45 @@ export function Histogram({ widget }: HistogramProps) {
   const color = (widget.options.color as string) || '#f5c2e7';
 
   const history = useTransformedHistory(widget, maxPoints);
+  const clearSource = useDataStore((s) => s.clearSource);
+
+  const handleReset = () => {
+    clearSource(widget.source_id);
+  };
 
   return (
-    <D3Container>
-      {({ width, height }) => (
-        <HistogramSVG
-          width={width}
-          height={height}
-          data={history}
-          bins={bins}
-          color={color}
-        />
-      )}
-    </D3Container>
+    <div style={{ height: '100%', position: 'relative' }}>
+      <button
+        onClick={handleReset}
+        style={{
+          position: 'absolute',
+          top: 4,
+          right: 4,
+          zIndex: 10,
+          padding: '2px 8px',
+          fontSize: '11px',
+          background: '#313244',
+          border: '1px solid #45475a',
+          borderRadius: '4px',
+          color: '#cdd6f4',
+          cursor: 'pointer',
+        }}
+        title="Reset histogram data"
+      >
+        Reset
+      </button>
+      <D3Container>
+        {({ width, height }) => (
+          <HistogramSVG
+            width={width}
+            height={height}
+            data={history}
+            bins={bins}
+            color={color}
+          />
+        )}
+      </D3Container>
+    </div>
   );
 }
 

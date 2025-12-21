@@ -1,8 +1,8 @@
 {
   "derived_sources": [
     {
-      "id": "derived_a977fd17",
-      "name": "XY parsed",
+      "id": "derived_b85d0397",
+      "name": "demo",
       "parent_source_id": "xy_position",
       "transform_pipeline": {
         "steps": [
@@ -17,13 +17,8 @@
             "params": {}
           },
           {
-            "name": "scale_vector",
-            "params": {
-              "factors": [
-                "5",
-                "5"
-              ]
-            }
+            "name": "map_parse_float",
+            "params": {}
           },
           {
             "name": "to_dict",
@@ -36,7 +31,7 @@
           }
         ]
       },
-      "created_at": 1766330193.035399,
+      "created_at": 1766359137.002889,
       "last_error": null
     }
   ]

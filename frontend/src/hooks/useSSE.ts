@@ -19,9 +19,6 @@ interface UseSSEReturn {
 
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
 
-// Throttle updates to 20Hz (50ms between flushes)
-const THROTTLE_MS = 50;
-
 export function useSSE({
   sourceIds,
   enabled = true,
@@ -37,10 +34,9 @@ export function useSSE({
   const reconnectAttemptRef = useRef(0);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Throttling: batch pending data points and flush periodically
-  const pendingDataRef = useRef<Map<string, DataPoint>>(new Map());
-  const flushScheduledRef = useRef(false);
-  const lastFlushRef = useRef(0);
+  // Batch updates with requestAnimationFrame (60fps, keeps all points)
+  const pendingDataRef = useRef<DataPoint[]>([]);
+  const rafScheduledRef = useRef(false);
 
   // Stabilize sourceIds to prevent unnecessary reconnections
   const sourceIdsKey = useMemo(() => sourceIds.sort().join(','), [sourceIds]);
@@ -50,48 +46,31 @@ export function useSSE({
   const addSource = useSourceStore.getState().addSource;
   const removeSource = useSourceStore.getState().removeSource;
 
-  // Flush pending data points to the store (throttled)
+  // Flush all pending data points to the store
   const flushPendingData = useCallback(() => {
     const pending = pendingDataRef.current;
-    if (pending.size === 0) {
-      flushScheduledRef.current = false;
+    if (pending.length === 0) {
+      rafScheduledRef.current = false;
       return;
     }
 
-    // Add all pending points to store in one batch
-    pending.forEach((point, sourceId) => {
-      addDataPoint(sourceId, point);
-    });
-    pending.clear();
-    lastFlushRef.current = Date.now();
-    flushScheduledRef.current = false;
+    // Add ALL pending points to store
+    for (const point of pending) {
+      addDataPoint(point.source_id, point);
+    }
+    pendingDataRef.current = [];
+    rafScheduledRef.current = false;
   }, [addDataPoint]);
 
-  // Schedule a flush if not already scheduled
-  const scheduleFlush = useCallback(() => {
-    if (flushScheduledRef.current) return;
+  // Queue a data point and schedule flush on next animation frame
+  const queueDataPoint = useCallback((point: DataPoint) => {
+    pendingDataRef.current.push(point);
 
-    const now = Date.now();
-    const timeSinceLastFlush = now - lastFlushRef.current;
-
-    if (timeSinceLastFlush >= THROTTLE_MS) {
-      // Enough time has passed, flush immediately on next animation frame
-      flushScheduledRef.current = true;
+    if (!rafScheduledRef.current) {
+      rafScheduledRef.current = true;
       requestAnimationFrame(flushPendingData);
-    } else {
-      // Schedule flush after remaining throttle time
-      flushScheduledRef.current = true;
-      setTimeout(() => {
-        requestAnimationFrame(flushPendingData);
-      }, THROTTLE_MS - timeSinceLastFlush);
     }
   }, [flushPendingData]);
-
-  // Queue a data point (keeps only latest per source for efficiency)
-  const queueDataPoint = useCallback((sourceId: string, point: DataPoint) => {
-    pendingDataRef.current.set(sourceId, point);
-    scheduleFlush();
-  }, [scheduleFlush]);
 
   // Store callbacks in refs to avoid recreating connect
   const callbacksRef = useRef({ onError, onConnect, onDisconnect });
@@ -150,7 +129,7 @@ export function useSSE({
       callbacksRef.current.onError?.(event);
     };
 
-    // Data event - queue for throttled processing
+    // Data event - batched with requestAnimationFrame
     eventSource.addEventListener('data', (event) => {
       try {
         const payload = JSON.parse(event.data);
@@ -162,7 +141,7 @@ export function useSSE({
           processed_at: payload.processed_at,
           transformed_data: payload.transformed_data,
         };
-        queueDataPoint(payload.source_id, dataPoint);
+        queueDataPoint(dataPoint);
       } catch (e) {
         console.error('Failed to parse SSE data event:', e);
       }

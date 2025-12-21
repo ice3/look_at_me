@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import { useTransformedHistory } from '../../hooks/useTransformedData';
 import type { WidgetConfig } from '../../types';
 
@@ -13,13 +13,27 @@ export function HistoryText({ widget }: HistoryTextProps) {
 
   const history = useTransformedHistory(widget, maxLines);
   const containerRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const userScrolledUpRef = useRef(false);
 
-  // Auto-scroll to bottom when new data arrives
+  // Track if user scrolled away from bottom
+  const handleScroll = useCallback(() => {
+    if (!containerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+
+    // If user scrolled up more than 100px, stop auto-scroll
+    // If they scroll back near bottom, resume
+    userScrolledUpRef.current = distanceFromBottom > 100;
+  }, []);
+
+  // Auto-scroll to bottom element
+  const lastTimestamp = history[history.length - 1]?.timestamp;
   useEffect(() => {
-    if (autoScroll && containerRef.current) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    if (autoScroll && !userScrolledUpRef.current && bottomRef.current) {
+      bottomRef.current.scrollIntoView({ behavior: 'instant', block: 'end' });
     }
-  }, [history.length, autoScroll]);
+  }, [lastTimestamp, autoScroll]);
 
   const formatValue = (value: unknown): string => {
     if (value === null || value === undefined) return 'null';
@@ -56,6 +70,7 @@ export function HistoryText({ widget }: HistoryTextProps) {
   return (
     <div
       ref={containerRef}
+      onScroll={handleScroll}
       style={{
         height: '100%',
         overflow: 'auto',
@@ -84,6 +99,7 @@ export function HistoryText({ widget }: HistoryTextProps) {
           </span>
         </div>
       ))}
+      <div ref={bottomRef} />
     </div>
   );
 }

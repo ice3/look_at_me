@@ -11,6 +11,7 @@ interface DataState {
   // Actions
   addDataPoint: (sourceId: string, point: DataPoint) => void;
   getLatest: (sourceId: string, n?: number) => DataPoint[];
+  clearSource: (sourceId: string) => void;
   clearAll: () => void;
 }
 
@@ -51,6 +52,15 @@ export const useDataStore = create<DataState>()(
   getLatest: (sourceId: string, n: number = 1) => {
     const sourceData = get().data[sourceId] || [];
     return sourceData.slice(-n);
+  },
+
+  clearSource: (sourceId: string) => {
+    set((state) => ({
+      data: {
+        ...state.data,
+        [sourceId]: [],
+      },
+    }));
   },
 
   clearAll: () => {

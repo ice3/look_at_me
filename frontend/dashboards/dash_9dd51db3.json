@@ -67,7 +67,7 @@
       "source_id": "wave_data",
       "position": {
         "x": 0,
-        "y": 4,
+        "y": 15,
         "w": 9,
         "h": 2
       },
@@ -121,7 +121,8 @@
         "steps": []
       },
       "options": {
-        "autoScroll": false
+        "autoScroll": true,
+        "maxLines": 100
       }
     },
     {
@@ -143,10 +144,84 @@
         "xMax": 5,
         "yMin": -5,
         "yMax": 5,
-        "trailLength": 3
+        "trailLength": 1,
+        "showTrail": true
+      }
+    },
+    {
+      "id": "w_bd01bfbd",
+      "type": "line_chart",
+      "name": "sin (line_chart)",
+      "source_id": "sin",
+      "position": {
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "color": "#99f410",
+        "windowSize": 200
+      }
+    },
+    {
+      "id": "w_8bd40f83",
+      "type": "text",
+      "name": "demo (text)",
+      "source_id": "derived_b85d0397",
+      "position": {
+        "x": 0,
+        "y": 9,
+        "w": 3,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    },
+    {
+      "id": "w_135f3125",
+      "type": "history_text",
+      "name": "demo (history_text)",
+      "source_id": "derived_b85d0397",
+      "position": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 5
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "autoScroll": false,
+        "maxLines": 100000
+      }
+    },
+    {
+      "id": "w_544b2730",
+      "type": "histogram",
+      "name": "sin (histogram)",
+      "source_id": "sin",
+      "position": {
+        "x": 4,
+        "y": 4,
+        "w": 5,
+        "h": 4
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "bins": 150,
+        "windowSize": 1000
       }
     }
   ],
   "created_at": 1766264196.19203,
-  "updated_at": 1766331957.116606
+  "updated_at": 1766360373.6485682
 }
