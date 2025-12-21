@@ -6,7 +6,6 @@ import {
   useEdgesState,
   addEdge,
   type Connection,
-  type NodeTypes,
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react';
@@ -34,7 +33,7 @@ interface TransformEditorProps {
   onChange?: (pipeline: TransformPipeline) => void;
 }
 
-const nodeTypes: NodeTypes = {
+const nodeTypes = {
   transform: TransformNode,
   source: SourceNode,
   output: OutputNode,
@@ -358,8 +357,8 @@ function TransformEditorInner({
     <div style={containerStyle}>
       <NodePalette transforms={transforms} onDragStart={onDragStart} />
       <div style={flowContainerStyle} ref={reactFlowWrapper}>
-        <ReactFlow
-          nodes={nodesWithResults}
+        <ReactFlow<FlowNode, FlowEdge>
+          nodes={nodesWithResults as FlowNode[]}
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}

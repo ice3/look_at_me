@@ -17,6 +17,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from backend.core.data_store import DataPoint, DataStore
 from backend.core.source_registry import SourceRegistry
+from backend.core.derived_source import DerivedSource, DerivedSourceRegistry
 from backend.core.dashboard import (
     Dashboard,
     DashboardPersistence,
@@ -128,10 +129,32 @@ class TransformPreviewResponse(BaseModel):
     steps_results: list[TransformStepResultModel]
 
 
+# Derived Source Pydantic models
+class CreateDerivedSourceRequest(BaseModel):
+    name: str
+    parent_source_id: str
+    transform_pipeline: TransformPipelineModel
+
+
+class UpdateDerivedSourceRequest(BaseModel):
+    name: Optional[str] = None
+    transform_pipeline: Optional[TransformPipelineModel] = None
+
+
+class DerivedSourceResponse(BaseModel):
+    id: str
+    name: str
+    parent_source_id: str
+    transform_pipeline: dict[str, Any]
+    created_at: float
+    last_error: Optional[str] = None
+
+
 def create_app(
     data_store: DataStore,
     source_registry: SourceRegistry,
     dashboard_persistence: DashboardPersistence,
+    derived_registry: Optional[DerivedSourceRegistry] = None,
 ) -> FastAPI:
     """
     Create and configure the FastAPI application.
@@ -140,6 +163,7 @@ def create_app(
         data_store: DataStore instance
         source_registry: SourceRegistry instance
         dashboard_persistence: DashboardPersistence instance
+        derived_registry: DerivedSourceRegistry instance for derived sources
 
     Returns:
         Configured FastAPI application
@@ -162,6 +186,22 @@ def create_app(
     # Store references for route handlers
     app.state.data_store = data_store
     app.state.source_registry = source_registry
+    app.state.derived_registry = derived_registry
+
+    # Track SSE error events for derived sources
+    error_queues: list[asyncio.Queue] = []
+
+    def on_derived_error(derived_source_id: str, error_msg: str):
+        """Callback for derived source errors - pushes to SSE queues."""
+        for queue in error_queues:
+            try:
+                queue.put_nowait(("error", derived_source_id, error_msg))
+            except asyncio.QueueFull:
+                pass
+
+    if derived_registry is not None:
+        data_store.set_derived_registry(derived_registry)
+        data_store.on_derived_error(on_derived_error)
 
     # Health check
     @app.get("/api/health", response_model=HealthResponse)
@@ -261,17 +301,10 @@ def create_app(
                             timeout=1.0,
                         )
 
-                        # Send data event
+                        # Send data event with metadata
                         yield {
                             "event": "data",
-                            "data": json.dumps(
-                                {
-                                    "source_id": point.source_id,
-                                    "timestamp": point.timestamp,
-                                    "raw_data": point.raw_data,
-                                    "transformed_data": point.transformed_data,
-                                }
-                            ),
+                            "data": json.dumps(point.to_dict()),
                         }
 
                     except asyncio.TimeoutError:
@@ -376,6 +409,122 @@ def create_app(
                 for r in step_results
             ],
         )
+
+    # Derived Sources endpoints
+    @app.get("/api/derived-sources", response_model=list[DerivedSourceResponse])
+    async def list_derived_sources() -> list[DerivedSourceResponse]:
+        """List all derived sources."""
+        if derived_registry is None:
+            return []
+        sources = derived_registry.get_all()
+        return [
+            DerivedSourceResponse(
+                id=s.id,
+                name=s.name,
+                parent_source_id=s.parent_source_id,
+                transform_pipeline=s.transform_pipeline.to_dict(),
+                created_at=s.created_at,
+                last_error=s.last_error,
+            )
+            for s in sources
+        ]
+
+    @app.post("/api/derived-sources", response_model=DerivedSourceResponse)
+    async def create_derived_source(req: CreateDerivedSourceRequest) -> DerivedSourceResponse:
+        """Create a new derived source."""
+        if derived_registry is None:
+            raise HTTPException(status_code=500, detail="Derived sources not configured")
+
+        # Validate: parent must not be a derived source
+        if req.parent_source_id.startswith("derived_"):
+            raise HTTPException(
+                status_code=400,
+                detail="parent_source_id must reference an original source, not a derived source",
+            )
+
+        # Check parent source exists
+        parent = source_registry.get(req.parent_source_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Parent source not found")
+
+        try:
+            steps = [{"name": s.name, "params": s.params} for s in req.transform_pipeline.steps]
+            derived = DerivedSource.create(
+                name=req.name,
+                parent_source_id=req.parent_source_id,
+                steps=steps,
+            )
+            derived_registry.register(derived)
+
+            return DerivedSourceResponse(
+                id=derived.id,
+                name=derived.name,
+                parent_source_id=derived.parent_source_id,
+                transform_pipeline=derived.transform_pipeline.to_dict(),
+                created_at=derived.created_at,
+                last_error=derived.last_error,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.get("/api/derived-sources/{source_id}", response_model=DerivedSourceResponse)
+    async def get_derived_source(source_id: str) -> DerivedSourceResponse:
+        """Get a derived source by ID."""
+        if derived_registry is None:
+            raise HTTPException(status_code=500, detail="Derived sources not configured")
+
+        derived = derived_registry.get(source_id)
+        if derived is None:
+            raise HTTPException(status_code=404, detail="Derived source not found")
+
+        return DerivedSourceResponse(
+            id=derived.id,
+            name=derived.name,
+            parent_source_id=derived.parent_source_id,
+            transform_pipeline=derived.transform_pipeline.to_dict(),
+            created_at=derived.created_at,
+            last_error=derived.last_error,
+        )
+
+    @app.put("/api/derived-sources/{source_id}", response_model=DerivedSourceResponse)
+    async def update_derived_source(
+        source_id: str, req: UpdateDerivedSourceRequest
+    ) -> DerivedSourceResponse:
+        """Update a derived source."""
+        if derived_registry is None:
+            raise HTTPException(status_code=500, detail="Derived sources not configured")
+
+        updates: dict[str, Any] = {}
+        if req.name is not None:
+            updates["name"] = req.name
+        if req.transform_pipeline is not None:
+            updates["transform_pipeline"] = {
+                "steps": [s.model_dump() for s in req.transform_pipeline.steps]
+            }
+
+        derived = derived_registry.update(source_id, updates)
+        if derived is None:
+            raise HTTPException(status_code=404, detail="Derived source not found")
+
+        return DerivedSourceResponse(
+            id=derived.id,
+            name=derived.name,
+            parent_source_id=derived.parent_source_id,
+            transform_pipeline=derived.transform_pipeline.to_dict(),
+            created_at=derived.created_at,
+            last_error=derived.last_error,
+        )
+
+    @app.delete("/api/derived-sources/{source_id}")
+    async def delete_derived_source(source_id: str) -> dict:
+        """Delete a derived source."""
+        if derived_registry is None:
+            raise HTTPException(status_code=500, detail="Derived sources not configured")
+
+        if not derived_registry.unregister(source_id):
+            raise HTTPException(status_code=404, detail="Derived source not found")
+
+        return {"status": "deleted"}
 
     # Dashboard endpoints
     @app.get("/api/dashboards")

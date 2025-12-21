@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Handle, Position, useReactFlow, type NodeProps } from '@xyflow/react';
-import type { TransformNodeData } from './types';
+import type { TransformNode as TransformNodeType } from './types';
 
 const nodeStyle: React.CSSProperties = {
   background: '#1e1e2e',
@@ -114,7 +114,7 @@ const errorStyle: React.CSSProperties = {
   color: '#f38ba8',
 };
 
-function TransformNodeComponent({ id, data }: NodeProps<TransformNodeData>) {
+function TransformNodeComponent({ id, data }: NodeProps<TransformNodeType>) {
   const { setNodes } = useReactFlow();
 
   const handleDelete = useCallback(() => {
@@ -125,13 +125,14 @@ function TransformNodeComponent({ id, data }: NodeProps<TransformNodeData>) {
     (paramName: string, value: unknown) => {
       setNodes((nodes) =>
         nodes.map((node) => {
-          if (node.id === id) {
+          if (node.id === id && node.type === 'transform') {
+            const nodeData = node.data as TransformNodeType['data'];
             return {
               ...node,
               data: {
-                ...node.data,
+                ...nodeData,
                 params: {
-                  ...node.data.params,
+                  ...nodeData.params,
                   [paramName]: value,
                 },
               },

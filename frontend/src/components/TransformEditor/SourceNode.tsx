@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Handle, Position, useReactFlow, type NodeProps } from '@xyflow/react';
-import type { SourceNodeData } from './types';
+import type { SourceNode as SourceNodeType } from './types';
 
 const nodeStyle: React.CSSProperties = {
   background: '#1e1e2e',
@@ -31,7 +31,7 @@ const textareaStyle: React.CSSProperties = {
   minHeight: '60px',
 };
 
-function SourceNodeComponent({ id, data }: NodeProps<SourceNodeData>) {
+function SourceNodeComponent({ id, data }: NodeProps<SourceNodeType>) {
   const { setNodes } = useReactFlow();
 
   const handleChange = useCallback(

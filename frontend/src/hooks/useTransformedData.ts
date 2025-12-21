@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useDataStore } from '../stores';
-import type { TransformPipeline, WidgetConfig } from '../types';
+import type { TransformPipeline, WidgetConfig, DataPoint } from '../types';
 
 /**
  * Apply a transformation pipeline to data.
@@ -231,17 +231,19 @@ export function useTransformedData(widget: WidgetConfig) {
  * Hook to get transformed data history for a widget.
  * Returns the last N data points with transformation applied.
  */
+const EMPTY_ARRAY: DataPoint[] = [];
+
 export function useTransformedHistory(widget: WidgetConfig, maxPoints: number = 100) {
-  const dataPoints = useDataStore((state) => {
-    const points = state.data[widget.source_id] || [];
-    return points.slice(-maxPoints);
-  });
+  // Get the full array reference (stable) instead of slicing in selector
+  const allPoints = useDataStore((state) => state.data[widget.source_id] ?? EMPTY_ARRAY);
 
   // Serialize pipeline for stable dependency comparison
   const pipelineKey = JSON.stringify(widget.transform_pipeline?.steps || []);
 
   const transformedPoints = useMemo(() => {
     const pipeline = widget.transform_pipeline;
+    // Slice here inside useMemo, not in selector
+    const dataPoints = allPoints.slice(-maxPoints);
 
     return dataPoints.map((point) => {
       let value = point.raw_data;
@@ -259,7 +261,7 @@ export function useTransformedHistory(widget: WidgetConfig, maxPoints: number = 
         value,
       };
     });
-  }, [dataPoints, pipelineKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allPoints, maxPoints, pipelineKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return transformedPoints;
 }

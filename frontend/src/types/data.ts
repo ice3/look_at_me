@@ -3,10 +3,12 @@
  */
 
 export interface DataPoint {
-  timestamp: number;
+  timestamp: number;         // Original timestamp from producer
   source_id: string;
   raw_data: unknown;
-  transformed_data?: unknown;
+  received_at?: number;      // When backend received the data (optional for backwards compat)
+  processed_at?: number;     // When transformation was applied (for derived sources)
+  transformed_data?: unknown; // Legacy field, kept for compatibility
 }
 
 export interface StreamEvent {

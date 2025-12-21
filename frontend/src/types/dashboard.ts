@@ -32,7 +32,7 @@ export interface WidgetConfig {
   name: string;
   source_id: string;
   position: WidgetPosition;
-  transform_pipeline: TransformPipeline;
+  transform_pipeline?: TransformPipeline; // Optional - use DerivedSource for transforms instead
   options: Record<string, unknown>;
 }
 

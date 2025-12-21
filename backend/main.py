@@ -20,6 +20,7 @@ from backend.adapters.zmq_subscriber import ZMQSubscriber
 from backend.config import Config, get_config, reset_config
 from backend.core.dashboard import DashboardPersistence
 from backend.core.data_store import DataStore
+from backend.core.derived_source import DerivedSourceRegistry
 from backend.core.source_registry import SourceRegistry
 
 # Configure logging
@@ -38,6 +39,7 @@ class AppState:
     source_registry: SourceRegistry
     zmq_subscriber: ZMQSubscriber
     dashboard_persistence: DashboardPersistence
+    derived_registry: DerivedSourceRegistry
 
 
 @lru_cache(maxsize=1)
@@ -45,7 +47,14 @@ def get_app_state() -> AppState:
     """Get or create the application state (singleton)."""
     config = get_config()
 
-    data_store = DataStore(max_points=config.max_points_per_source)
+    # Create derived source registry with persistence
+    derived_sources_path = config.dashboards_dir / "derived_sources.json"
+    derived_registry = DerivedSourceRegistry(storage_path=derived_sources_path)
+
+    data_store = DataStore(
+        max_points=config.max_points_per_source,
+        derived_registry=derived_registry,
+    )
     source_registry = SourceRegistry()
     zmq_subscriber = ZMQSubscriber(
         config=config,
@@ -59,6 +68,7 @@ def get_app_state() -> AppState:
         source_registry=source_registry,
         zmq_subscriber=zmq_subscriber,
         dashboard_persistence=dashboard_persistence,
+        derived_registry=derived_registry,
     )
 
 
@@ -72,6 +82,7 @@ async def lifespan(app: FastAPI):
     app.state.source_registry = state.source_registry
     app.state.zmq_subscriber = state.zmq_subscriber
     app.state.dashboard_persistence = state.dashboard_persistence
+    app.state.derived_registry = state.derived_registry
 
     # Start ZMQ subscriber
     logger.info("Starting ZMQ subscriber...")
@@ -92,6 +103,7 @@ def create_application() -> FastAPI:
         data_store=state.data_store,
         source_registry=state.source_registry,
         dashboard_persistence=state.dashboard_persistence,
+        derived_registry=state.derived_registry,
     )
 
     # Override lifespan

@@ -5,30 +5,66 @@ Implements the observer pattern for real-time notifications to SSE clients.
 """
 
 import asyncio
+import logging
 import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .derived_source import DerivedSourceRegistry
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
 class DataPoint:
     """A single data point received from a source."""
 
-    timestamp: float
+    timestamp: float  # Original timestamp from producer
     source_id: str
     raw_data: Any
+    received_at: float = 0.0  # When backend received the data
+    processed_at: Optional[float] = None  # When transformation was applied (for derived sources)
     transformed_data: Optional[Any] = None
 
     @classmethod
-    def now(cls, source_id: str, raw_data: Any) -> "DataPoint":
+    def now(cls, source_id: str, raw_data: Any, producer_timestamp: Optional[float] = None) -> "DataPoint":
         """Create a DataPoint with current timestamp."""
+        now = time.time()
         return cls(
-            timestamp=time.time(),
+            timestamp=producer_timestamp or now,
             source_id=source_id,
             raw_data=raw_data,
+            received_at=now,
         )
+
+    @classmethod
+    def from_parent(
+        cls,
+        parent: "DataPoint",
+        derived_source_id: str,
+        transformed_data: Any,
+    ) -> "DataPoint":
+        """Create a derived DataPoint from a parent point."""
+        return cls(
+            timestamp=parent.timestamp,  # Keep original timestamp
+            source_id=derived_source_id,
+            raw_data=transformed_data,  # Transformed data becomes raw_data for derived source
+            received_at=parent.received_at,  # Keep original received time
+            processed_at=time.time(),  # When transformation was applied
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary for API responses."""
+        return {
+            "source_id": self.source_id,
+            "raw_data": self.raw_data,
+            "timestamp": self.timestamp,
+            "received_at": self.received_at,
+            "processed_at": self.processed_at,
+        }
 
 
 @dataclass
@@ -49,33 +85,50 @@ class DataStore:
     - Circular buffer to limit memory usage
     - Observer pattern for real-time notifications
     - Async-friendly with optional queue-based subscriptions
+    - Automatic processing of derived sources
     """
 
-    def __init__(self, max_points: int = 10000):
+    def __init__(
+        self,
+        max_points: int = 10000,
+        derived_registry: Optional["DerivedSourceRegistry"] = None,
+    ):
         """
         Initialize the data store.
 
         Args:
             max_points: Maximum number of points to keep per source
+            derived_registry: Registry of derived sources for automatic transformation
         """
         self._max_points = max_points
         self._data: dict[str, deque[DataPoint]] = {}
         self._subscriptions: dict[str, Subscription] = {}
         self._source_subscriptions: dict[str, set[str]] = {}  # source_id -> set of subscription ids
         self._lock = asyncio.Lock()
+        self._derived_registry: Optional["DerivedSourceRegistry"] = derived_registry
+        self._error_callbacks: list[Callable[[str, str], None]] = []  # (derived_source_id, error_msg)
 
-    async def add(self, source_id: str, data: Any) -> DataPoint:
+    def set_derived_registry(self, registry: "DerivedSourceRegistry") -> None:
+        """Set the derived source registry (for late binding)."""
+        self._derived_registry = registry
+
+    def on_derived_error(self, callback: Callable[[str, str], None]) -> None:
+        """Register a callback for derived source transformation errors."""
+        self._error_callbacks.append(callback)
+
+    async def add(self, source_id: str, data: Any, producer_timestamp: Optional[float] = None) -> DataPoint:
         """
         Add a new data point for a source.
 
         Args:
             source_id: The source identifier
             data: The raw data to store
+            producer_timestamp: Optional timestamp from the producer
 
         Returns:
             The created DataPoint
         """
-        point = DataPoint.now(source_id, data)
+        point = DataPoint.now(source_id, data, producer_timestamp)
 
         async with self._lock:
             if source_id not in self._data:
@@ -86,7 +139,57 @@ class DataStore:
         # Notify subscribers (outside the lock to avoid deadlocks)
         await self._notify_subscribers(source_id, point)
 
+        # Process derived sources that depend on this source
+        await self._process_derived_sources(point)
+
         return point
+
+    async def _process_derived_sources(self, parent_point: DataPoint) -> None:
+        """Process all derived sources that depend on the parent source."""
+        if self._derived_registry is None:
+            return
+
+        derived_sources = self._derived_registry.get_by_parent(parent_point.source_id)
+        if not derived_sources:
+            return
+
+        for derived in derived_sources:
+            try:
+                # Apply transformation pipeline
+                transformed_data = derived.transform_pipeline.execute(parent_point.raw_data)
+
+                # Create derived data point
+                derived_point = DataPoint.from_parent(
+                    parent_point,
+                    derived.id,
+                    transformed_data,
+                )
+
+                # Store the derived point
+                async with self._lock:
+                    if derived.id not in self._data:
+                        self._data[derived.id] = deque(maxlen=self._max_points)
+                    self._data[derived.id].append(derived_point)
+
+                # Clear any previous error
+                derived.clear_error()
+
+                # Notify subscribers of the derived source
+                await self._notify_subscribers(derived.id, derived_point)
+
+            except Exception as e:
+                error_msg = str(e)
+                logger.warning(f"Transformation error for {derived.id}: {error_msg}")
+
+                # Store error in derived source
+                derived.set_error(error_msg)
+
+                # Notify error callbacks
+                for callback in self._error_callbacks:
+                    try:
+                        callback(derived.id, error_msg)
+                    except Exception:
+                        pass
 
     async def add_point(self, point: DataPoint) -> DataPoint:
         """
@@ -98,6 +201,10 @@ class DataStore:
         Returns:
             The stored DataPoint
         """
+        # Ensure received_at is set
+        if point.received_at == 0.0:
+            point.received_at = time.time()
+
         async with self._lock:
             if point.source_id not in self._data:
                 self._data[point.source_id] = deque(maxlen=self._max_points)
@@ -105,6 +212,10 @@ class DataStore:
             self._data[point.source_id].append(point)
 
         await self._notify_subscribers(point.source_id, point)
+
+        # Process derived sources that depend on this source
+        await self._process_derived_sources(point)
+
         return point
 
     def get_latest(self, source_id: str, n: int = 1) -> list[DataPoint]:

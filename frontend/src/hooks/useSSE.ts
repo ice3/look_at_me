@@ -107,11 +107,24 @@ export function useSSE({
           timestamp: payload.timestamp,
           source_id: payload.source_id,
           raw_data: payload.raw_data,
+          received_at: payload.received_at ?? payload.timestamp,
+          processed_at: payload.processed_at,
           transformed_data: payload.transformed_data,
         };
         addDataPoint(payload.source_id, dataPoint);
       } catch (e) {
         console.error('Failed to parse SSE data event:', e);
+      }
+    });
+
+    // Error event (for derived source transformation errors)
+    eventSource.addEventListener('error_event', (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        console.warn(`Derived source ${payload.derived_source_id} error:`, payload.error);
+        // Could dispatch to a store for UI display
+      } catch (e) {
+        console.error('Failed to parse error event:', e);
       }
     });
 

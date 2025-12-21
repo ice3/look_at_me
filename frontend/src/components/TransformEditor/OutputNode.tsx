@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { OutputNodeData } from './types';
+import type { OutputNode as OutputNodeType } from './types';
 
 const nodeStyle: React.CSSProperties = {
   background: '#1e1e2e',
@@ -39,7 +39,7 @@ const emptyStyle: React.CSSProperties = {
   fontStyle: 'italic',
 };
 
-function OutputNodeComponent({ data }: NodeProps<OutputNodeData>) {
+function OutputNodeComponent({ data }: NodeProps<OutputNodeType>) {
   const hasResult = data.result !== undefined;
 
   const formatResult = (value: unknown): string => {

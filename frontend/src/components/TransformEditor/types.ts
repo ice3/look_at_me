@@ -14,7 +14,7 @@ export interface TransformDefinition {
   params_schema: TransformParam[];
 }
 
-export interface TransformNodeData {
+export interface TransformNodeData extends Record<string, unknown> {
   label: string;
   transformName: string;
   params: Record<string, unknown>;
@@ -25,14 +25,14 @@ export interface TransformNodeData {
 
 export type TransformNode = Node<TransformNodeData, 'transform'>;
 
-export interface SourceNodeData {
+export interface SourceNodeData extends Record<string, unknown> {
   label: string;
   sampleData: unknown;
 }
 
 export type SourceNode = Node<SourceNodeData, 'source'>;
 
-export interface OutputNodeData {
+export interface OutputNodeData extends Record<string, unknown> {
   label: string;
   result?: unknown;
 }

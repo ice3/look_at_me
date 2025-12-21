@@ -1,8 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { TransformEditor } from '../TransformEditor';
-import type { WidgetConfig, TransformPipeline } from '../../types';
-import { useDataStore } from '../../stores';
+import type { WidgetConfig } from '../../types';
 
 interface WidgetConfigModalProps {
   widget: WidgetConfig;
@@ -141,7 +139,7 @@ const saveButtonStyle: React.CSSProperties = {
   color: '#1e1e2e',
 };
 
-type Tab = 'general' | 'transform' | 'options';
+type Tab = 'general' | 'options';
 
 export function WidgetConfigModal({
   widget,
@@ -149,36 +147,15 @@ export function WidgetConfigModal({
   onClose,
   onSave,
 }: WidgetConfigModalProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('transform');
+  const [activeTab, setActiveTab] = useState<Tab>('general');
   const [name, setName] = useState(widget.name);
-  const [pipeline, setPipeline] = useState<TransformPipeline>(
-    widget.transform_pipeline || { steps: [] }
-  );
-
-  // Get sample data from the data store
-  const latestPoint = useDataStore((state) => {
-    const points = state.data[widget.source_id];
-    return points?.[points.length - 1];
-  });
-
-  const sampleData = latestPoint?.raw_data ?? '"sample data"';
 
   useEffect(() => {
-    console.log('[WidgetConfigModal] Widget changed, pipeline:', widget.transform_pipeline);
     setName(widget.name);
-    setPipeline(widget.transform_pipeline || { steps: [] });
   }, [widget]);
 
-  const handlePipelineChange = useCallback((newPipeline: TransformPipeline) => {
-    setPipeline(newPipeline);
-  }, []);
-
   const handleSave = () => {
-    console.log('[WidgetConfigModal] Saving pipeline:', pipeline);
-    onSave({
-      name,
-      transform_pipeline: pipeline,
-    });
+    onSave({ name });
     onClose();
   };
 
@@ -201,12 +178,6 @@ export function WidgetConfigModal({
               onClick={() => setActiveTab('general')}
             >
               General
-            </button>
-            <button
-              style={activeTab === 'transform' ? activeTabStyle : tabStyle}
-              onClick={() => setActiveTab('transform')}
-            >
-              Transform
             </button>
             <button
               style={activeTab === 'options' ? activeTabStyle : tabStyle}
@@ -241,23 +212,6 @@ export function WidgetConfigModal({
                   style={{ ...inputStyle, background: '#45475a' }}
                   value={widget.type}
                   disabled
-                />
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'transform' && (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-              <p style={{ color: '#a6adc8', fontSize: '13px', marginBottom: '16px', flexShrink: 0 }}>
-                Drag transformations from the palette and connect them to build your pipeline.
-                The result is previewed in real-time.
-              </p>
-              <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-                <TransformEditor
-                  key={`editor-${widget.id}-${pipeline.steps?.length ?? 0}`}
-                  initialPipeline={pipeline}
-                  sampleData={sampleData}
-                  onChange={handlePipelineChange}
                 />
               </div>
             </div>

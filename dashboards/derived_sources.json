@@ -1,0 +1,34 @@
+{
+  "derived_sources": [
+    {
+      "id": "derived_a977fd17",
+      "name": "XY parsed",
+      "parent_source_id": "xy_position",
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "split",
+            "params": {
+              "separator": " "
+            }
+          },
+          {
+            "name": "map_parse_float",
+            "params": {}
+          },
+          {
+            "name": "to_dict",
+            "params": {
+              "keys": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        ]
+      },
+      "created_at": 1766330193.035399,
+      "last_error": null
+    }
+  ]
+}

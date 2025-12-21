@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useDashboardStore, useSourceStore } from '../../stores';
+import { useDashboardStore, useSourceStore, useDerivedSourceStore } from '../../stores';
 import { useSSE } from '../../hooks';
 import { DashboardGrid } from './DashboardGrid';
-import type { WidgetType } from '../../types';
+import { DerivedSourceEditor } from '../DerivedSourceEditor';
+import type { WidgetType, DerivedSource } from '../../types';
 
 export function Dashboard() {
   const dashboards = useDashboardStore((state) => state.dashboards);
@@ -16,10 +17,14 @@ export function Dashboard() {
   const addWidget = useDashboardStore((state) => state.addWidget);
 
   const sources = useSourceStore((state) => state.sources);
+  const derivedSources = useDerivedSourceStore((state) => state.derivedSources);
+  const fetchDerivedSources = useDerivedSourceStore((state) => state.fetchDerivedSources);
 
   const [newDashboardName, setNewDashboardName] = useState('');
   const [selectedSource, setSelectedSource] = useState('');
   const [selectedWidgetType, setSelectedWidgetType] = useState<WidgetType>('text');
+  const [showDerivedEditor, setShowDerivedEditor] = useState(false);
+  const [editingDerivedSource, setEditingDerivedSource] = useState<DerivedSource | undefined>();
 
   // SSE subscription to all sources used by widgets
   const widgetSourceIds = currentDashboard?.widgets.map((w) => w.source_id) || [];
@@ -33,7 +38,8 @@ export function Dashboard() {
   useEffect(() => {
     fetchDashboards();
     useSourceStore.getState().fetchSources();
-  }, [fetchDashboards]);
+    fetchDerivedSources();
+  }, [fetchDashboards, fetchDerivedSources]);
 
   const handleCreateDashboard = async () => {
     if (!newDashboardName.trim()) return;
@@ -43,7 +49,11 @@ export function Dashboard() {
 
   const handleAddWidget = async () => {
     if (!selectedSource) return;
+
+    // Look in both original sources and derived sources
     const source = sources.find((s) => s.id === selectedSource);
+    const derivedSource = derivedSources.find((s) => s.id === selectedSource);
+    const sourceName = source?.name || derivedSource?.name || selectedSource;
 
     // Adjust default size based on widget type
     const sizes: Record<WidgetType, { w: number; h: number }> = {
@@ -57,11 +67,21 @@ export function Dashboard() {
 
     await addWidget({
       type: selectedWidgetType,
-      name: `${source?.name || selectedSource} (${selectedWidgetType})`,
+      name: `${sourceName} (${selectedWidgetType})`,
       source_id: selectedSource,
       position: { x: 0, y: 0, ...size },
     });
     setSelectedSource('');
+  };
+
+  const handleOpenDerivedEditor = (derivedSource?: DerivedSource) => {
+    setEditingDerivedSource(derivedSource);
+    setShowDerivedEditor(true);
+  };
+
+  const handleCloseDerivedEditor = () => {
+    setShowDerivedEditor(false);
+    setEditingDerivedSource(undefined);
   };
 
   return (
@@ -182,29 +202,93 @@ export function Dashboard() {
               }}
             >
               <option value="">Select source...</option>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.type})
-                </option>
-              ))}
+              <optgroup label="Original Sources">
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.type})
+                  </option>
+                ))}
+              </optgroup>
+              {derivedSources.length > 0 && (
+                <optgroup label="Derived Sources">
+                  {derivedSources.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} {s.last_error ? '⚠️' : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
 
-            <button
-              onClick={handleAddWidget}
-              disabled={!selectedSource}
-              style={{
-                width: '100%',
-                padding: '8px',
-                backgroundColor: '#2196f3',
-                border: 'none',
-                borderRadius: '4px',
-                color: '#fff',
-                cursor: selectedSource ? 'pointer' : 'not-allowed',
-                opacity: selectedSource ? 1 : 0.5,
-              }}
-            >
-              Add Widget
-            </button>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+              <button
+                onClick={handleAddWidget}
+                disabled={!selectedSource}
+                style={{
+                  flex: 1,
+                  padding: '8px',
+                  backgroundColor: '#2196f3',
+                  border: 'none',
+                  borderRadius: '4px',
+                  color: '#fff',
+                  cursor: selectedSource ? 'pointer' : 'not-allowed',
+                  opacity: selectedSource ? 1 : 0.5,
+                }}
+              >
+                Add Widget
+              </button>
+            </div>
+
+            {/* Derived sources section */}
+            <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #333' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.9em', color: '#888' }}>Derived Sources</span>
+                <button
+                  onClick={() => handleOpenDerivedEditor()}
+                  style={{
+                    padding: '4px 8px',
+                    backgroundColor: '#9c27b0',
+                    border: 'none',
+                    borderRadius: '4px',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                  }}
+                >
+                  + New
+                </button>
+              </div>
+              {derivedSources.map((ds) => (
+                <div
+                  key={ds.id}
+                  onClick={() => handleOpenDerivedEditor(ds)}
+                  style={{
+                    padding: '8px',
+                    marginBottom: '4px',
+                    backgroundColor: ds.last_error ? '#4a2020' : '#2a2a3a',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    border: ds.last_error ? '1px solid #f44336' : '1px solid #45475a',
+                    fontSize: '0.85em',
+                  }}
+                >
+                  <div style={{ fontWeight: 500 }}>{ds.name}</div>
+                  <div style={{ fontSize: '0.8em', color: '#888' }}>
+                    from: {sources.find(s => s.id === ds.parent_source_id)?.name || ds.parent_source_id}
+                  </div>
+                  {ds.last_error && (
+                    <div style={{ fontSize: '0.75em', color: '#f44336', marginTop: '4px' }}>
+                      Error: {ds.last_error.slice(0, 50)}...
+                    </div>
+                  )}
+                </div>
+              ))}
+              {derivedSources.length === 0 && (
+                <div style={{ fontSize: '0.8em', color: '#666', fontStyle: 'italic' }}>
+                  No derived sources yet
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -231,6 +315,14 @@ export function Dashboard() {
         )}
         <DashboardGrid />
       </div>
+
+      {/* Derived Source Editor Modal */}
+      {showDerivedEditor && (
+        <DerivedSourceEditor
+          derivedSource={editingDerivedSource}
+          onClose={handleCloseDerivedEditor}
+        />
+      )}
     </div>
   );
 }
