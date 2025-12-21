@@ -9,7 +9,7 @@
 ### 1. Start the backend
 ```bash
 cd look_at_me
-source .venv/bin/activate  # or create one with: python -m venv .venv && pip install -r requirements.txt
+source .venv/bin/activate
 python -m backend.main
 ```
 
@@ -22,7 +22,7 @@ npm run dev
 
 ### 3. Run an example
 ```bash
-PYTHONPATH=. python examples/basic.py
+python scripts/example_producer.py
 ```
 
 Now go to `http://localhost:3000/` and watch the magic happen.
@@ -83,7 +83,19 @@ More seriously, these are great tools for some applications. Nevertheless, you h
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install .
+```
+
+Or with [uv](https://github.com/astral-sh/uv) (faster):
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install .
+```
+
+For development (editable mode):
+```bash
+pip install -e .
 ```
 
 ### Frontend
@@ -92,19 +104,38 @@ cd frontend
 npm install
 ```
 
-## Usage from Python
+## Usage
+
+### From the command line
+
+```bash
+# Pipe any command output to Look At Me
+cat data.txt | lookatme-pipe myvar
+tail -f /var/log/syslog | lookatme-pipe logs
+sensor_reader | lookatme-pipe sensor -n  # -n to parse as numbers
+
+# Or wrap a command directly
+lookatme myvar -- python my_script.py
+lookatme metrics -n -- ./read_sensors  # -n for numeric, -j for JSON
+```
+
+### From Python
 
 ```python
-from look_at_me import look
+from sdk import send, control
 
 # Simple value
-look("my_variable", 42)
+send("my_variable", 42)
 
 # Multiple values (will be transformed via Derived Sources if needed)
-look("touchpad", f"{x} {y}")
+send("touchpad", f"{x} {y}")
 
 # JSON
-look("robot_state", {"x": 1.5, "y": 2.3, "angle": 45})
+send("robot_state", {"x": 1.5, "y": 2.3, "angle": 45})
+
+# Controllable parameter (slider in the UI)
+gain = control("gain", default=1.0, widget="slider", min=0.0, max=10.0)
+print(gain.value)  # Get current value from UI
 ```
 
 ## How it works
