@@ -1,0 +1,128 @@
+{
+  "id": "dash_9dd51db3",
+  "name": "demo",
+  "description": "",
+  "widgets": [
+    {
+      "id": "w_9eb1b534",
+      "type": "text",
+      "name": "cos",
+      "source_id": "cos",
+      "position": {
+        "x": 6,
+        "y": 2,
+        "w": 3,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "parse_float",
+            "params": {}
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "id": "w_9cd678f7",
+      "type": "text",
+      "name": "xy_position",
+      "source_id": "xy_position",
+      "position": {
+        "x": 9,
+        "y": 2,
+        "w": 3,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "split",
+            "params": {
+              "separator": " "
+            }
+          },
+          {
+            "name": "map_parse_float",
+            "params": {}
+          },
+          {
+            "name": "to_dict",
+            "params": {
+              "keys": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "id": "w_ebbd173f",
+      "type": "text",
+      "name": "wave_data",
+      "source_id": "wave_data",
+      "position": {
+        "x": 3,
+        "y": 0,
+        "w": 9,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "parse_json",
+            "params": {}
+          },
+          {
+            "name": "pick",
+            "params": {
+              "keys": [
+                "t",
+                "sin"
+              ]
+            }
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "id": "w_7687ecf8",
+      "type": "text",
+      "name": "sin",
+      "source_id": "sin",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    },
+    {
+      "id": "w_c69afdf2",
+      "type": "xy_scatter",
+      "name": "xy_position (xy_scatter)",
+      "source_id": "xy_position",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    }
+  ],
+  "created_at": 1766264196.19203,
+  "updated_at": 1766327320.8032131
+}

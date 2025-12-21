@@ -1,0 +1,1 @@
+export { WidgetConfigModal } from './WidgetConfigModal';

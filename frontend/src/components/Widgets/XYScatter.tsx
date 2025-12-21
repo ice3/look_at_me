@@ -1,0 +1,178 @@
+import { useRef, useEffect } from 'react';
+import * as d3 from 'd3';
+import { D3Container } from './D3Container';
+import { useTransformedHistory } from '../../hooks/useTransformedData';
+import type { WidgetConfig } from '../../types';
+
+interface XYScatterProps {
+  widget: WidgetConfig;
+}
+
+const MARGIN = { top: 20, right: 20, bottom: 30, left: 40 };
+
+export function XYScatter({ widget }: XYScatterProps) {
+  const trailLength = (widget.options.trailLength as number) || 50;
+  const color = (widget.options.color as string) || '#a6e3a1';
+  const pointSize = (widget.options.pointSize as number) || 6;
+  const xField = (widget.options.xField as string) || 'x';
+  const yField = (widget.options.yField as string) || 'y';
+
+  const history = useTransformedHistory(widget, trailLength);
+
+  return (
+    <D3Container>
+      {({ width, height }) => (
+        <XYScatterSVG
+          width={width}
+          height={height}
+          data={history}
+          color={color}
+          pointSize={pointSize}
+          xField={xField}
+          yField={yField}
+        />
+      )}
+    </D3Container>
+  );
+}
+
+interface XYScatterSVGProps {
+  width: number;
+  height: number;
+  data: { timestamp: number; value: unknown }[];
+  color: string;
+  pointSize: number;
+  xField: string;
+  yField: string;
+}
+
+function XYScatterSVG({
+  width,
+  height,
+  data,
+  color,
+  pointSize,
+  xField,
+  yField,
+}: XYScatterSVGProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    if (!svgRef.current || data.length === 0) return;
+
+    const svg = d3.select(svgRef.current);
+    svg.selectAll('*').remove();
+
+    const innerWidth = width - MARGIN.left - MARGIN.right;
+    const innerHeight = height - MARGIN.top - MARGIN.bottom;
+
+    // Extract x, y coordinates from data
+    const points = data
+      .map((d, i) => {
+        const val = d.value as Record<string, unknown>;
+        if (typeof val !== 'object' || val === null) return null;
+
+        const x = Number(val[xField]);
+        const y = Number(val[yField]);
+
+        if (isNaN(x) || isNaN(y)) return null;
+
+        return { x, y, index: i };
+      })
+      .filter((p): p is { x: number; y: number; index: number } => p !== null);
+
+    if (points.length === 0) return;
+
+    // Scales - auto range from data
+    const xExtent = d3.extent(points, (d) => d.x) as [number, number];
+    const yExtent = d3.extent(points, (d) => d.y) as [number, number];
+
+    // Add padding
+    const xPadding = (xExtent[1] - xExtent[0]) * 0.1 || 10;
+    const yPadding = (yExtent[1] - yExtent[0]) * 0.1 || 10;
+
+    const xScale = d3
+      .scaleLinear()
+      .domain([xExtent[0] - xPadding, xExtent[1] + xPadding])
+      .range([0, innerWidth]);
+
+    const yScale = d3
+      .scaleLinear()
+      .domain([yExtent[0] - yPadding, yExtent[1] + yPadding])
+      .range([innerHeight, 0]);
+
+    const g = svg
+      .append('g')
+      .attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
+
+    // Axes
+    g.append('g')
+      .attr('transform', `translate(0,${innerHeight})`)
+      .attr('color', '#6c7086')
+      .call(d3.axisBottom(xScale).ticks(5));
+
+    g.append('g')
+      .attr('color', '#6c7086')
+      .call(d3.axisLeft(yScale).ticks(5));
+
+    // Trail line
+    if (points.length > 1) {
+      const line = d3
+        .line<{ x: number; y: number }>()
+        .x((d) => xScale(d.x))
+        .y((d) => yScale(d.y))
+        .curve(d3.curveMonotoneX);
+
+      g.append('path')
+        .datum(points)
+        .attr('fill', 'none')
+        .attr('stroke', color)
+        .attr('stroke-width', 1.5)
+        .attr('stroke-opacity', 0.4)
+        .attr('d', line);
+    }
+
+    // Points with opacity gradient (older = more transparent)
+    const opacityScale = d3.scaleLinear().domain([0, points.length - 1]).range([0.2, 1]);
+
+    g.selectAll('circle')
+      .data(points)
+      .enter()
+      .append('circle')
+      .attr('cx', (d) => xScale(d.x))
+      .attr('cy', (d) => yScale(d.y))
+      .attr('r', (d) => (d.index === points.length - 1 ? pointSize : pointSize * 0.6))
+      .attr('fill', color)
+      .attr('opacity', (d) => opacityScale(d.index));
+
+    // Current position text
+    const latest = points[points.length - 1];
+    g.append('text')
+      .attr('x', innerWidth - 5)
+      .attr('y', 15)
+      .attr('text-anchor', 'end')
+      .attr('fill', '#a6adc8')
+      .attr('font-size', '11px')
+      .attr('font-family', 'monospace')
+      .text(`(${latest.x.toFixed(1)}, ${latest.y.toFixed(1)})`);
+
+  }, [width, height, data, color, pointSize, xField, yField]);
+
+  if (data.length === 0) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100%',
+          color: '#6c7086',
+        }}
+      >
+        Waiting for data...
+      </div>
+    );
+  }
+
+  return <svg ref={svgRef} width={width} height={height} />;
+}

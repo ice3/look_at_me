@@ -1,0 +1,56 @@
+/* Remove default white background from React Flow nodes */
+.react-flow__node {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Ensure edges are visible */
+.react-flow__edge-path {
+  stroke: #89b4fa;
+  stroke-width: 2;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #f5c2e7;
+}
+
+/* Handle styles */
+.react-flow__handle {
+  background: #89b4fa !important;
+  border: 2px solid #1e1e2e !important;
+}
+
+.react-flow__handle:hover {
+  background: #f5c2e7 !important;
+}
+
+/* Controls positioning and styling */
+.react-flow__controls {
+  bottom: 10px !important;
+  left: 10px !important;
+  background: #313244 !important;
+  border: 1px solid #45475a !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+.react-flow__controls-button {
+  background: #313244 !important;
+  border: none !important;
+  border-bottom: 1px solid #45475a !important;
+  color: #cdd6f4 !important;
+  fill: #cdd6f4 !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #45475a !important;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+
+.react-flow__controls-button svg {
+  fill: #cdd6f4 !important;
+}

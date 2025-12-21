@@ -1,0 +1,236 @@
+import { useEffect, useState } from 'react';
+import { useDashboardStore, useSourceStore } from '../../stores';
+import { useSSE } from '../../hooks';
+import { DashboardGrid } from './DashboardGrid';
+import type { WidgetType } from '../../types';
+
+export function Dashboard() {
+  const dashboards = useDashboardStore((state) => state.dashboards);
+  const currentDashboard = useDashboardStore((state) => state.currentDashboard);
+  const isLoading = useDashboardStore((state) => state.isLoading);
+  const isSaving = useDashboardStore((state) => state.isSaving);
+  const error = useDashboardStore((state) => state.error);
+  const fetchDashboards = useDashboardStore((state) => state.fetchDashboards);
+  const loadDashboard = useDashboardStore((state) => state.loadDashboard);
+  const createDashboard = useDashboardStore((state) => state.createDashboard);
+  const addWidget = useDashboardStore((state) => state.addWidget);
+
+  const sources = useSourceStore((state) => state.sources);
+
+  const [newDashboardName, setNewDashboardName] = useState('');
+  const [selectedSource, setSelectedSource] = useState('');
+  const [selectedWidgetType, setSelectedWidgetType] = useState<WidgetType>('text');
+
+  // SSE subscription to all sources used by widgets
+  const widgetSourceIds = currentDashboard?.widgets.map((w) => w.source_id) || [];
+  const uniqueSourceIds = [...new Set(widgetSourceIds)];
+
+  const { isConnected } = useSSE({
+    sourceIds: uniqueSourceIds,
+    enabled: uniqueSourceIds.length > 0,
+  });
+
+  useEffect(() => {
+    fetchDashboards();
+    useSourceStore.getState().fetchSources();
+  }, [fetchDashboards]);
+
+  const handleCreateDashboard = async () => {
+    if (!newDashboardName.trim()) return;
+    await createDashboard({ name: newDashboardName.trim() });
+    setNewDashboardName('');
+  };
+
+  const handleAddWidget = async () => {
+    if (!selectedSource) return;
+    const source = sources.find((s) => s.id === selectedSource);
+
+    // Adjust default size based on widget type
+    const sizes: Record<WidgetType, { w: number; h: number }> = {
+      text: { w: 3, h: 2 },
+      line_chart: { w: 6, h: 4 },
+      xy_scatter: { w: 6, h: 5 },
+      histogram: { w: 5, h: 4 },
+      history_text: { w: 4, h: 5 },
+    };
+    const size = sizes[selectedWidgetType] || { w: 4, h: 3 };
+
+    await addWidget({
+      type: selectedWidgetType,
+      name: `${source?.name || selectedSource} (${selectedWidgetType})`,
+      source_id: selectedSource,
+      position: { x: 0, y: 0, ...size },
+    });
+    setSelectedSource('');
+  };
+
+  return (
+    <div style={{ display: 'flex', height: '100vh', color: '#fff' }}>
+      {/* Sidebar */}
+      <div
+        style={{
+          width: '280px',
+          backgroundColor: '#1a1a1a',
+          borderRight: '1px solid #333',
+          padding: '16px',
+          overflowY: 'auto',
+        }}
+      >
+        <h2 style={{ margin: '0 0 16px', fontSize: '1.2em' }}>Dashboards</h2>
+
+        {/* Dashboard list */}
+        <div style={{ marginBottom: '24px' }}>
+          {dashboards.map((d) => (
+            <div
+              key={d.id}
+              onClick={() => loadDashboard(d.id)}
+              style={{
+                padding: '10px 12px',
+                marginBottom: '4px',
+                backgroundColor:
+                  currentDashboard?.id === d.id ? '#2a4a2a' : '#252525',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                border:
+                  currentDashboard?.id === d.id
+                    ? '1px solid #4caf50'
+                    : '1px solid transparent',
+              }}
+            >
+              <div style={{ fontWeight: 500 }}>{d.name}</div>
+              <div style={{ fontSize: '0.8em', color: '#888' }}>
+                {d.widget_count} widget{d.widget_count !== 1 ? 's' : ''}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Create dashboard */}
+        <div style={{ marginBottom: '24px' }}>
+          <input
+            type="text"
+            value={newDashboardName}
+            onChange={(e) => setNewDashboardName(e.target.value)}
+            placeholder="New dashboard name"
+            style={{
+              width: '100%',
+              padding: '8px',
+              backgroundColor: '#2a2a2a',
+              border: '1px solid #444',
+              borderRadius: '4px',
+              color: '#fff',
+              marginBottom: '8px',
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && handleCreateDashboard()}
+          />
+          <button
+            onClick={handleCreateDashboard}
+            disabled={!newDashboardName.trim()}
+            style={{
+              width: '100%',
+              padding: '8px',
+              backgroundColor: '#4caf50',
+              border: 'none',
+              borderRadius: '4px',
+              color: '#fff',
+              cursor: newDashboardName.trim() ? 'pointer' : 'not-allowed',
+              opacity: newDashboardName.trim() ? 1 : 0.5,
+            }}
+          >
+            Create Dashboard
+          </button>
+        </div>
+
+        {/* Add widget */}
+        {currentDashboard && (
+          <div>
+            <h3 style={{ margin: '0 0 12px', fontSize: '1em' }}>Add Widget</h3>
+
+            {/* Widget type selector */}
+            <select
+              value={selectedWidgetType}
+              onChange={(e) => setSelectedWidgetType(e.target.value as WidgetType)}
+              style={{
+                width: '100%',
+                padding: '8px',
+                backgroundColor: '#2a2a2a',
+                border: '1px solid #444',
+                borderRadius: '4px',
+                color: '#fff',
+                marginBottom: '8px',
+              }}
+            >
+              <option value="text">Text (dernière valeur)</option>
+              <option value="line_chart">Line Chart (série temporelle)</option>
+              <option value="xy_scatter">XY Scatter (coordonnées 2D)</option>
+              <option value="histogram">Histogram (distribution)</option>
+              <option value="history_text">History Text (historique)</option>
+            </select>
+
+            {/* Source selector */}
+            <select
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px',
+                backgroundColor: '#2a2a2a',
+                border: '1px solid #444',
+                borderRadius: '4px',
+                color: '#fff',
+                marginBottom: '8px',
+              }}
+            >
+              <option value="">Select source...</option>
+              {sources.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.type})
+                </option>
+              ))}
+            </select>
+
+            <button
+              onClick={handleAddWidget}
+              disabled={!selectedSource}
+              style={{
+                width: '100%',
+                padding: '8px',
+                backgroundColor: '#2196f3',
+                border: 'none',
+                borderRadius: '4px',
+                color: '#fff',
+                cursor: selectedSource ? 'pointer' : 'not-allowed',
+                opacity: selectedSource ? 1 : 0.5,
+              }}
+            >
+              Add Widget
+            </button>
+          </div>
+        )}
+
+        {/* Status */}
+        <div style={{ marginTop: '24px', fontSize: '0.8em', color: '#666' }}>
+          {isLoading && <div>Loading...</div>}
+          {isSaving && <div>Saving...</div>}
+          {error && <div style={{ color: '#f44336' }}>{error}</div>}
+          <div style={{ marginTop: '8px' }}>
+            SSE:{' '}
+            <span style={{ color: isConnected ? '#4caf50' : '#f44336' }}>
+              {isConnected ? 'Connected' : 'Disconnected'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div style={{ flex: 1, padding: '16px', overflowY: 'auto' }}>
+        {currentDashboard && (
+          <h1 style={{ margin: '0 0 16px', fontSize: '1.5em' }}>
+            {currentDashboard.name}
+          </h1>
+        )}
+        <DashboardGrid />
+      </div>
+    </div>
+  );
+}
