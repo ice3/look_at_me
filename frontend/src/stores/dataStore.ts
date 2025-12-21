@@ -23,20 +23,17 @@ export const useDataStore = create<DataState>()(
     set((state) => {
       const sourceData = state.data[sourceId];
 
-      // Fast path: mutate in place if array exists and under limit
-      // This is safe because we control all mutations through this store
       if (sourceData) {
-        sourceData.push(point);
-        // Trim from beginning if too long
-        if (sourceData.length > MAX_POINTS_PER_SOURCE) {
-          sourceData.shift();
-        }
-        // Return same reference to data object but new top-level object
-        // to trigger re-render only for components watching this specific source
+        // Create a NEW array reference so React detects the change
+        // Trim from beginning if over limit
+        const newData = sourceData.length >= MAX_POINTS_PER_SOURCE
+          ? [...sourceData.slice(1), point]
+          : [...sourceData, point];
+
         return {
           data: {
             ...state.data,
-            [sourceId]: sourceData,
+            [sourceId]: newData,
           },
         };
       }

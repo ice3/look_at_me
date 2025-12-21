@@ -9,8 +9,8 @@
       "name": "cos",
       "source_id": "cos",
       "position": {
-        "x": 6,
-        "y": 4,
+        "x": 3,
+        "y": 0,
         "w": 3,
         "h": 2
       },
@@ -30,9 +30,9 @@
       "name": "xy_position",
       "source_id": "xy_position",
       "position": {
-        "x": 0,
-        "y": 2,
-        "w": 3,
+        "x": 6,
+        "y": 0,
+        "w": 5,
         "h": 2
       },
       "transform_pipeline": {
@@ -67,7 +67,7 @@
       "source_id": "wave_data",
       "position": {
         "x": 3,
-        "y": 2,
+        "y": 7,
         "w": 9,
         "h": 2
       },
@@ -107,22 +107,44 @@
       "options": {}
     },
     {
-      "id": "w_15fdc4cb",
-      "type": "xy_scatter",
-      "name": "XY parsed (xy_scatter)",
+      "id": "w_a44e5b1e",
+      "type": "history_text",
+      "name": "XY parsed (history_text)",
       "source_id": "derived_a977fd17",
       "position": {
-        "x": 3,
-        "y": 0,
-        "w": 9,
-        "h": 2
+        "x": 6,
+        "y": 2,
+        "w": 4,
+        "h": 5
       },
       "transform_pipeline": {
         "steps": []
       },
       "options": {}
+    },
+    {
+      "id": "w_e25c3a50",
+      "type": "xy_scatter",
+      "name": "XY parsed (xy_scatter)",
+      "source_id": "derived_a977fd17",
+      "position": {
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "xMin": -5,
+        "xMax": 5,
+        "yMin": -5,
+        "yMax": 5,
+        "trailLength": 3
+      }
     }
   ],
   "created_at": 1766264196.19203,
-  "updated_at": 1766330247.731415
+  "updated_at": 1766331293.3341062
 }

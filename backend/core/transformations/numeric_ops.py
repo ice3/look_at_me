@@ -198,3 +198,67 @@ class Round(Transformation):
             return round(float(data), decimals)
         except (ValueError, TypeError) as e:
             raise TransformationError(f"Cannot round '{data}'", self.name, e) from e
+
+
+@dataclass
+class AddVector(Transformation):
+    """Add offsets element-wise to an array."""
+
+    name: str = field(default="add_vector", init=False)
+    description: str = field(default="Add offsets element-wise to an array (e.g., [1,2] + [10,20] = [11,22])", init=False)
+
+    @classmethod
+    def get_params_schema(cls) -> list[ParamSchema]:
+        return [
+            ParamSchema("offsets", "array", "Offset values to add to each element", required=True),
+        ]
+
+    def transform(self, data: Any, params: dict[str, Any]) -> list[float]:
+        if not isinstance(data, (list, tuple)):
+            raise TransformationError(f"Expected array, got {type(data).__name__}", self.name)
+
+        offsets = params.get("offsets", [])
+        if not isinstance(offsets, (list, tuple)):
+            raise TransformationError(f"Offsets must be an array, got {type(offsets).__name__}", self.name)
+
+        if len(offsets) != len(data):
+            raise TransformationError(
+                f"Offsets count ({len(offsets)}) doesn't match data count ({len(data)})", self.name
+            )
+
+        try:
+            return [float(d) + float(o) for d, o in zip(data, offsets)]
+        except (ValueError, TypeError) as e:
+            raise TransformationError(f"Cannot add vectors: {e}", self.name, e) from e
+
+
+@dataclass
+class ScaleVector(Transformation):
+    """Multiply factors element-wise to an array."""
+
+    name: str = field(default="scale_vector", init=False)
+    description: str = field(default="Multiply factors element-wise to an array (e.g., [1,2] * [10,20] = [10,40])", init=False)
+
+    @classmethod
+    def get_params_schema(cls) -> list[ParamSchema]:
+        return [
+            ParamSchema("factors", "array", "Scale factors for each element", required=True),
+        ]
+
+    def transform(self, data: Any, params: dict[str, Any]) -> list[float]:
+        if not isinstance(data, (list, tuple)):
+            raise TransformationError(f"Expected array, got {type(data).__name__}", self.name)
+
+        factors = params.get("factors", [])
+        if not isinstance(factors, (list, tuple)):
+            raise TransformationError(f"Factors must be an array, got {type(factors).__name__}", self.name)
+
+        if len(factors) != len(data):
+            raise TransformationError(
+                f"Factors count ({len(factors)}) doesn't match data count ({len(data)})", self.name
+            )
+
+        try:
+            return [float(d) * float(f) for d, f in zip(data, factors)]
+        except (ValueError, TypeError) as e:
+            raise TransformationError(f"Cannot scale vector: {e}", self.name, e) from e

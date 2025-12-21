@@ -26,10 +26,9 @@ const overlayStyle: React.CSSProperties = {
 const modalStyle: React.CSSProperties = {
   background: '#1e1e2e',
   borderRadius: '12px',
-  width: 'calc(100% - 80px)',
-  height: 'calc(100% - 80px)',
-  maxWidth: '1400px',
-  maxHeight: '900px',
+  width: '500px',
+  maxWidth: '90%',
+  maxHeight: '90vh',
   overflow: 'hidden',
   display: 'flex',
   flexDirection: 'column',
@@ -62,35 +61,24 @@ const closeButtonStyle: React.CSSProperties = {
 const bodyStyle: React.CSSProperties = {
   padding: '20px',
   flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  minHeight: 0,
+  overflowY: 'auto',
 };
 
-const tabsStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: '8px',
-  marginBottom: '20px',
+const sectionStyle: React.CSSProperties = {
+  marginBottom: '24px',
 };
 
-const tabStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  background: '#313244',
-  border: 'none',
-  borderRadius: '6px',
-  color: '#a6adc8',
-  cursor: 'pointer',
+const sectionTitleStyle: React.CSSProperties = {
+  color: '#89b4fa',
   fontSize: '14px',
-};
-
-const activeTabStyle: React.CSSProperties = {
-  ...tabStyle,
-  background: '#89b4fa',
-  color: '#1e1e2e',
+  fontWeight: 600,
+  marginBottom: '12px',
+  textTransform: 'uppercase',
+  letterSpacing: '0.5px',
 };
 
 const fieldStyle: React.CSSProperties = {
-  marginBottom: '16px',
+  marginBottom: '12px',
 };
 
 const labelStyle: React.CSSProperties = {
@@ -108,6 +96,17 @@ const inputStyle: React.CSSProperties = {
   borderRadius: '6px',
   color: '#cdd6f4',
   fontSize: '14px',
+  boxSizing: 'border-box',
+};
+
+const rowStyle: React.CSSProperties = {
+  display: 'flex',
+  gap: '12px',
+};
+
+const halfFieldStyle: React.CSSProperties = {
+  flex: 1,
+  marginBottom: '12px',
 };
 
 const footerStyle: React.CSSProperties = {
@@ -139,7 +138,12 @@ const saveButtonStyle: React.CSSProperties = {
   color: '#1e1e2e',
 };
 
-type Tab = 'general' | 'options';
+const checkboxRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  marginBottom: '12px',
+};
 
 export function WidgetConfigModal({
   widget,
@@ -147,58 +151,338 @@ export function WidgetConfigModal({
   onClose,
   onSave,
 }: WidgetConfigModalProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('general');
   const [name, setName] = useState(widget.name);
+  const [options, setOptions] = useState<Record<string, unknown>>(widget.options || {});
 
   useEffect(() => {
     setName(widget.name);
+    setOptions(widget.options || {});
   }, [widget]);
 
+  const updateOption = (key: string, value: unknown) => {
+    setOptions((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const getNumberOption = (key: string): string => {
+    const val = options[key];
+    if (val === undefined || val === null || val === '') return '';
+    return String(val);
+  };
+
+  const setNumberOption = (key: string, value: string) => {
+    if (value === '') {
+      const newOptions = { ...options };
+      delete newOptions[key];
+      setOptions(newOptions);
+    } else {
+      updateOption(key, parseFloat(value));
+    }
+  };
+
   const handleSave = () => {
-    onSave({ name });
+    onSave({ name, options });
     onClose();
   };
 
   if (!isOpen) return null;
 
+  const renderXYScatterOptions = () => (
+    <>
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Axes Limits</div>
+        <div style={rowStyle}>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>X Min</label>
+            <input
+              style={inputStyle}
+              type="number"
+              value={getNumberOption('xMin')}
+              onChange={(e) => setNumberOption('xMin', e.target.value)}
+              placeholder="Auto"
+            />
+          </div>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>X Max</label>
+            <input
+              style={inputStyle}
+              type="number"
+              value={getNumberOption('xMax')}
+              onChange={(e) => setNumberOption('xMax', e.target.value)}
+              placeholder="Auto"
+            />
+          </div>
+        </div>
+        <div style={rowStyle}>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Y Min</label>
+            <input
+              style={inputStyle}
+              type="number"
+              value={getNumberOption('yMin')}
+              onChange={(e) => setNumberOption('yMin', e.target.value)}
+              placeholder="Auto"
+            />
+          </div>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Y Max</label>
+            <input
+              style={inputStyle}
+              type="number"
+              value={getNumberOption('yMax')}
+              onChange={(e) => setNumberOption('yMax', e.target.value)}
+              placeholder="Auto"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Display</div>
+        <div style={rowStyle}>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Trail Length</label>
+            <input
+              style={inputStyle}
+              type="number"
+              min="1"
+              value={getNumberOption('trailLength') || '1'}
+              onChange={(e) => setNumberOption('trailLength', e.target.value)}
+            />
+          </div>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Point Size</label>
+            <input
+              style={inputStyle}
+              type="number"
+              min="1"
+              value={getNumberOption('pointSize') || '8'}
+              onChange={(e) => setNumberOption('pointSize', e.target.value)}
+            />
+          </div>
+        </div>
+        <div style={checkboxRowStyle}>
+          <input
+            type="checkbox"
+            id="showTrail"
+            checked={options.showTrail !== false && (options.trailLength as number || 1) > 1}
+            onChange={(e) => updateOption('showTrail', e.target.checked)}
+          />
+          <label htmlFor="showTrail" style={{ color: '#cdd6f4', fontSize: '14px' }}>
+            Show trail line
+          </label>
+        </div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Color</label>
+          <input
+            style={{ ...inputStyle, width: '100px' }}
+            type="color"
+            value={(options.color as string) || '#a6e3a1'}
+            onChange={(e) => updateOption('color', e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Data Fields</div>
+        <div style={rowStyle}>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>X Field</label>
+            <input
+              style={inputStyle}
+              value={(options.xField as string) || 'x'}
+              onChange={(e) => updateOption('xField', e.target.value)}
+            />
+          </div>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Y Field</label>
+            <input
+              style={inputStyle}
+              value={(options.yField as string) || 'y'}
+              onChange={(e) => updateOption('yField', e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  const renderLineChartOptions = () => (
+    <>
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Display</div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Window Size (points)</label>
+          <input
+            style={inputStyle}
+            type="number"
+            min="10"
+            value={getNumberOption('windowSize') || '100'}
+            onChange={(e) => setNumberOption('windowSize', e.target.value)}
+          />
+        </div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Color</label>
+          <input
+            style={{ ...inputStyle, width: '100px' }}
+            type="color"
+            value={(options.color as string) || '#89b4fa'}
+            onChange={(e) => updateOption('color', e.target.value)}
+          />
+        </div>
+        <div style={checkboxRowStyle}>
+          <input
+            type="checkbox"
+            id="showGrid"
+            checked={options.showGrid !== false}
+            onChange={(e) => updateOption('showGrid', e.target.checked)}
+          />
+          <label htmlFor="showGrid" style={{ color: '#cdd6f4', fontSize: '14px' }}>
+            Show grid
+          </label>
+        </div>
+      </div>
+    </>
+  );
+
+  const renderHistogramOptions = () => (
+    <>
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Display</div>
+        <div style={rowStyle}>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Window Size</label>
+            <input
+              style={inputStyle}
+              type="number"
+              min="10"
+              value={getNumberOption('windowSize') || '100'}
+              onChange={(e) => setNumberOption('windowSize', e.target.value)}
+            />
+          </div>
+          <div style={halfFieldStyle}>
+            <label style={labelStyle}>Bins</label>
+            <input
+              style={inputStyle}
+              type="number"
+              min="5"
+              value={getNumberOption('bins') || '20'}
+              onChange={(e) => setNumberOption('bins', e.target.value)}
+            />
+          </div>
+        </div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Color</label>
+          <input
+            style={{ ...inputStyle, width: '100px' }}
+            type="color"
+            value={(options.color as string) || '#f9e2af'}
+            onChange={(e) => updateOption('color', e.target.value)}
+          />
+        </div>
+      </div>
+    </>
+  );
+
+  const renderHistoryTextOptions = () => (
+    <>
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Display</div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Max Lines</label>
+          <input
+            style={inputStyle}
+            type="number"
+            min="10"
+            value={getNumberOption('maxLines') || '100'}
+            onChange={(e) => setNumberOption('maxLines', e.target.value)}
+          />
+        </div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Font Size</label>
+          <input
+            style={inputStyle}
+            value={(options.fontSize as string) || '12px'}
+            onChange={(e) => updateOption('fontSize', e.target.value)}
+            placeholder="12px"
+          />
+        </div>
+        <div style={checkboxRowStyle}>
+          <input
+            type="checkbox"
+            id="autoScroll"
+            checked={options.autoScroll !== false}
+            onChange={(e) => updateOption('autoScroll', e.target.checked)}
+          />
+          <label htmlFor="autoScroll" style={{ color: '#cdd6f4', fontSize: '14px' }}>
+            Auto-scroll to bottom
+          </label>
+        </div>
+      </div>
+    </>
+  );
+
+  const renderTextOptions = () => (
+    <>
+      <div style={sectionStyle}>
+        <div style={sectionTitleStyle}>Display</div>
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Font Size</label>
+          <input
+            style={inputStyle}
+            value={(options.fontSize as string) || '24px'}
+            onChange={(e) => updateOption('fontSize', e.target.value)}
+            placeholder="24px"
+          />
+        </div>
+      </div>
+    </>
+  );
+
+  const renderOptionsForType = () => {
+    switch (widget.type) {
+      case 'xy_scatter':
+        return renderXYScatterOptions();
+      case 'line_chart':
+        return renderLineChartOptions();
+      case 'histogram':
+        return renderHistogramOptions();
+      case 'history_text':
+        return renderHistoryTextOptions();
+      case 'text':
+        return renderTextOptions();
+      default:
+        return (
+          <p style={{ color: '#6c7086', fontStyle: 'italic' }}>
+            No options available for this widget type.
+          </p>
+        );
+    }
+  };
+
   const modalContent = (
     <div style={overlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
-          <h2 style={titleStyle}>Configure Widget: {widget.name}</h2>
+          <h2 style={titleStyle}>Widget Settings</h2>
           <button style={closeButtonStyle} onClick={onClose}>
             ×
           </button>
         </div>
 
         <div style={bodyStyle}>
-          <div style={tabsStyle}>
-            <button
-              style={activeTab === 'general' ? activeTabStyle : tabStyle}
-              onClick={() => setActiveTab('general')}
-            >
-              General
-            </button>
-            <button
-              style={activeTab === 'options' ? activeTabStyle : tabStyle}
-              onClick={() => setActiveTab('options')}
-            >
-              Options
-            </button>
-          </div>
-
-          {activeTab === 'general' && (
-            <div style={{ overflowY: 'auto' }}>
-              <div style={fieldStyle}>
-                <label style={labelStyle}>Widget Name</label>
-                <input
-                  style={inputStyle}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter widget name"
-                />
-              </div>
-              <div style={fieldStyle}>
+          <div style={sectionStyle}>
+            <div style={sectionTitleStyle}>General</div>
+            <div style={fieldStyle}>
+              <label style={labelStyle}>Name</label>
+              <input
+                style={inputStyle}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Widget name"
+              />
+            </div>
+            <div style={rowStyle}>
+              <div style={halfFieldStyle}>
                 <label style={labelStyle}>Source</label>
                 <input
                   style={{ ...inputStyle, background: '#45475a' }}
@@ -206,7 +490,7 @@ export function WidgetConfigModal({
                   disabled
                 />
               </div>
-              <div style={fieldStyle}>
+              <div style={halfFieldStyle}>
                 <label style={labelStyle}>Type</label>
                 <input
                   style={{ ...inputStyle, background: '#45475a' }}
@@ -215,15 +499,9 @@ export function WidgetConfigModal({
                 />
               </div>
             </div>
-          )}
+          </div>
 
-          {activeTab === 'options' && (
-            <div style={{ overflowY: 'auto' }}>
-              <p style={{ color: '#6c7086', fontStyle: 'italic' }}>
-                Widget-specific options coming soon...
-              </p>
-            </div>
-          )}
+          {renderOptionsForType()}
         </div>
 
         <div style={footerStyle}>
@@ -231,7 +509,7 @@ export function WidgetConfigModal({
             Cancel
           </button>
           <button style={saveButtonStyle} onClick={handleSave}>
-            Save Changes
+            Save
           </button>
         </div>
       </div>

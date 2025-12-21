@@ -5,8 +5,8 @@ from typing import Any
 
 from .base import Transformation
 from .string_ops import Split, Strip, RegexExtract, Replace, Substring
-from .numeric_ops import ParseInt, ParseFloat, MapParseInt, MapParseFloat, Scale, Offset, Clamp, Round
-from .struct_ops import ToDict, Pick, GetField, GetIndex, ParseJson, ToJson
+from .numeric_ops import ParseInt, ParseFloat, MapParseInt, MapParseFloat, Scale, Offset, Clamp, Round, AddVector, ScaleVector
+from .struct_ops import ToDict, Pick, GetField, GetIndex, ParseJson, ToJson, Expression
 
 
 class TransformRegistry:
@@ -34,6 +34,8 @@ class TransformRegistry:
             Offset(),
             Clamp(),
             Round(),
+            AddVector(),
+            ScaleVector(),
             # Structure operations
             ToDict(),
             Pick(),
@@ -42,6 +44,8 @@ class TransformRegistry:
             # JSON operations
             ParseJson(),
             ToJson(),
+            # Advanced
+            Expression(),
         ]
 
         for transform in builtins:

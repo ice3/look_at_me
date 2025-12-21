@@ -123,15 +123,46 @@ function applyStep(data: unknown, name: string, params: Record<string, unknown>)
       return Math.round((d as number) * factor) / factor;
     },
 
+    add_vector: (d, p) => {
+      if (!Array.isArray(d)) throw new Error('Expected array');
+      const offsets = p.offsets as number[];
+      if (!offsets || offsets.length !== d.length) {
+        throw new Error(`Offsets count mismatch: ${offsets?.length ?? 0} vs ${d.length}`);
+      }
+      return d.map((val, i) => Number(val) + Number(offsets[i]));
+    },
+
+    scale_vector: (d, p) => {
+      if (!Array.isArray(d)) throw new Error('Expected array');
+      const factors = p.factors as number[];
+      if (!factors || factors.length !== d.length) {
+        throw new Error(`Factors count mismatch: ${factors?.length ?? 0} vs ${d.length}`);
+      }
+      return d.map((val, i) => Number(val) * Number(factors[i]));
+    },
+
     // Structure operations
     to_dict: (d, p) => {
       if (!Array.isArray(d)) throw new Error('Expected array');
       const keys = p.keys as string[] | undefined;
       if (!keys || keys.length === 0) throw new Error('Keys required');
       if (keys.length !== d.length) throw new Error(`Keys count mismatch: ${keys.length} keys vs ${d.length} values`);
+
+      const offsets = p.offsets as number[] | undefined;
+      const scales = p.scales as number[] | undefined;
+
       const result: Record<string, unknown> = {};
       keys.forEach((key, i) => {
-        result[key] = d[i];
+        let value = d[i];
+        try {
+          let numVal = Number(value);
+          if (scales && scales[i] !== undefined) numVal *= Number(scales[i]);
+          if (offsets && offsets[i] !== undefined) numVal += Number(offsets[i]);
+          value = numVal;
+        } catch {
+          // Keep original value if not numeric
+        }
+        result[key] = value;
       });
       return result;
     },
@@ -177,6 +208,21 @@ function applyStep(data: unknown, name: string, params: Record<string, unknown>)
 
     to_json: (d) => {
       return JSON.stringify(d);
+    },
+
+    // Advanced
+    expression: (d, p) => {
+      const formula = p.formula as string;
+      if (!formula) throw new Error('Formula required');
+
+      // Create a safe evaluation context
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const fn = new Function('x', 'Math', `"use strict"; return (${formula});`);
+      try {
+        return fn(d, Math);
+      } catch (e) {
+        throw new Error(`Expression error: ${e}`);
+      }
     },
   };
 

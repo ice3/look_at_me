@@ -17,6 +17,15 @@
             "params": {}
           },
           {
+            "name": "scale_vector",
+            "params": {
+              "factors": [
+                "5",
+                "5"
+              ]
+            }
+          },
+          {
             "name": "to_dict",
             "params": {
               "keys": [
