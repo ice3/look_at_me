@@ -1,0 +1,139 @@
+{
+  "id": "dash_9dd51db3",
+  "name": "demo",
+  "description": "",
+  "widgets": [
+    {
+      "id": "w_9cd678f7",
+      "type": "text",
+      "name": "xy_position",
+      "source_id": "xy_position",
+      "position": {
+        "x": 4,
+        "y": 2,
+        "w": 2,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "split",
+            "params": {
+              "separator": " "
+            }
+          },
+          {
+            "name": "map_parse_float",
+            "params": {}
+          },
+          {
+            "name": "to_dict",
+            "params": {
+              "keys": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "id": "w_7687ecf8",
+      "type": "text",
+      "name": "sin",
+      "source_id": "sin",
+      "position": {
+        "x": 4,
+        "y": 0,
+        "w": 2,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    },
+    {
+      "id": "w_bd01bfbd",
+      "type": "line_chart",
+      "name": "sin (line_chart)",
+      "source_id": "sin",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "color": "#99f410",
+        "windowSize": 200
+      }
+    },
+    {
+      "id": "w_135f3125",
+      "type": "history_text",
+      "name": "demo (history_text)",
+      "source_id": "derived_b85d0397",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "autoScroll": true,
+        "maxLines": 100000
+      }
+    },
+    {
+      "id": "w_544b2730",
+      "type": "histogram",
+      "name": "sin (histogram)",
+      "source_id": "sin",
+      "position": {
+        "x": 4,
+        "y": 4,
+        "w": 8,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "bins": 30,
+        "windowSize": 1000
+      }
+    },
+    {
+      "id": "w_4bdd24d7",
+      "type": "xy_scatter",
+      "name": "demo (xy_scatter)",
+      "source_id": "derived_b85d0397",
+      "position": {
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "xMin": -5,
+        "xMax": 5,
+        "yMin": -5,
+        "yMax": 5
+      }
+    }
+  ],
+  "created_at": 1766264196.19203,
+  "updated_at": 1766391908.6237
+}

@@ -1,0 +1,48 @@
+{
+  "id": "dash_84640f99",
+  "name": "Demo",
+  "description": "Test dashboard",
+  "widgets": [
+    {
+      "id": "w_7900ba0d",
+      "type": "line_chart",
+      "name": "Sine Wave",
+      "source_id": "sin",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    },
+    {
+      "id": "w_308baf04",
+      "type": "xy_scatter",
+      "name": "XY Position",
+      "source_id": "wave_data",
+      "position": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {
+        "xField": "sin",
+        "yField": "cos",
+        "xMin": -1.5,
+        "xMax": 1.5,
+        "yMin": -1.5,
+        "yMax": 1.5
+      }
+    }
+  ],
+  "created_at": 1766357917.888833,
+  "updated_at": 1766357948.24869
+}

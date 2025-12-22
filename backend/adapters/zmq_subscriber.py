@@ -64,6 +64,7 @@ class ZMQSubscriber:
 
         # SUB socket for receiving data
         self._sub_socket = self._context.socket(zmq.SUB)
+        self._sub_socket.setsockopt(zmq.LINGER, 0)  # Don't block on close
         if self._config.zmq_bind:
             self._sub_socket.bind(self._config.zmq_data_address)
             logger.info(f"ZMQ SUB bound to {self._config.zmq_data_address}")
@@ -76,6 +77,7 @@ class ZMQSubscriber:
 
         # PUB socket for sending commands
         self._pub_socket = self._context.socket(zmq.PUB)
+        self._pub_socket.setsockopt(zmq.LINGER, 0)  # Don't block on close
         if self._config.zmq_bind:
             self._pub_socket.bind(self._config.zmq_command_address)
             logger.info(f"ZMQ PUB bound to {self._config.zmq_command_address}")

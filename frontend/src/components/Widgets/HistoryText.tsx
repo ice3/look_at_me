@@ -13,7 +13,6 @@ export function HistoryText({ widget }: HistoryTextProps) {
 
   const history = useTransformedHistory(widget, maxLines);
   const containerRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const userScrolledUpRef = useRef(false);
 
   // Track if user scrolled away from bottom
@@ -27,11 +26,11 @@ export function HistoryText({ widget }: HistoryTextProps) {
     userScrolledUpRef.current = distanceFromBottom > 100;
   }, []);
 
-  // Auto-scroll to bottom element
+  // Auto-scroll to bottom (without affecting parent scroll)
   const lastTimestamp = history[history.length - 1]?.timestamp;
   useEffect(() => {
-    if (autoScroll && !userScrolledUpRef.current && bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: 'instant', block: 'end' });
+    if (autoScroll && !userScrolledUpRef.current && containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
   }, [lastTimestamp, autoScroll]);
 
@@ -99,7 +98,6 @@ export function HistoryText({ widget }: HistoryTextProps) {
           </span>
         </div>
       ))}
-      <div ref={bottomRef} />
     </div>
   );
 }

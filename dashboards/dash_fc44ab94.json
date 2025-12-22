@@ -1,0 +1,25 @@
+{
+  "id": "dash_fc44ab94",
+  "name": "Test Dashboard",
+  "description": "For testing",
+  "widgets": [
+    {
+      "id": "w_3d463754",
+      "type": "text",
+      "name": "Sin Value",
+      "source_id": "sin",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      "transform_pipeline": {
+        "steps": []
+      },
+      "options": {}
+    }
+  ],
+  "created_at": 1766263525.013482,
+  "updated_at": 1766263529.664371
+}

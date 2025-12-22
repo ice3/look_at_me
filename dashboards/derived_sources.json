@@ -1,0 +1,38 @@
+{
+  "derived_sources": [
+    {
+      "id": "derived_b85d0397",
+      "name": "demo",
+      "parent_source_id": "xy_position",
+      "transform_pipeline": {
+        "steps": [
+          {
+            "name": "split",
+            "params": {
+              "separator": " "
+            }
+          },
+          {
+            "name": "map_parse_float",
+            "params": {}
+          },
+          {
+            "name": "map_parse_float",
+            "params": {}
+          },
+          {
+            "name": "to_dict",
+            "params": {
+              "keys": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        ]
+      },
+      "created_at": 1766359137.002889,
+      "last_error": null
+    }
+  ]
+}

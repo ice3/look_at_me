@@ -3,6 +3,7 @@ import { useDashboardStore, useSourceStore, useDerivedSourceStore } from '../../
 import { useSSE } from '../../hooks';
 import { DashboardGrid } from './DashboardGrid';
 import { DerivedSourceEditor } from '../DerivedSourceEditor';
+import { ControlPanel } from '../Controls';
 import type { WidgetType, DerivedSource } from '../../types';
 
 export function Dashboard() {
@@ -17,6 +18,7 @@ export function Dashboard() {
   const addWidget = useDashboardStore((state) => state.addWidget);
 
   const sources = useSourceStore((state) => state.sources);
+  const sourcesError = useSourceStore((state) => state.error);
   const derivedSources = useDerivedSourceStore((state) => state.derivedSources);
   const fetchDerivedSources = useDerivedSourceStore((state) => state.fetchDerivedSources);
 
@@ -292,15 +294,36 @@ export function Dashboard() {
           </div>
         )}
 
+        {/* Control Panel */}
+        <div style={{ marginTop: '24px' }}>
+          <ControlPanel />
+        </div>
+
         {/* Status */}
         <div style={{ marginTop: '24px', fontSize: '0.8em', color: '#666' }}>
           {isLoading && <div>Loading...</div>}
           {isSaving && <div>Saving...</div>}
           {error && <div style={{ color: '#f44336' }}>{error}</div>}
           <div style={{ marginTop: '8px' }}>
-            SSE:{' '}
-            <span style={{ color: isConnected ? '#4caf50' : '#f44336' }}>
-              {isConnected ? 'Connected' : 'Disconnected'}
+            Backend:{' '}
+            <span style={{ color: sourcesError ? '#f44336' : '#4caf50' }}>
+              {sourcesError ? 'Disconnected' : 'Connected'}
+            </span>
+          </div>
+          <div style={{ marginTop: '4px' }}>
+            Stream:{' '}
+            <span style={{
+              color: uniqueSourceIds.length === 0
+                ? '#888'
+                : isConnected
+                  ? '#4caf50'
+                  : '#f44336'
+            }}>
+              {uniqueSourceIds.length === 0
+                ? 'No sources'
+                : isConnected
+                  ? 'Connected'
+                  : 'Disconnected'}
             </span>
           </div>
         </div>

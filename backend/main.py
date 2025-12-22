@@ -104,6 +104,7 @@ def create_application() -> FastAPI:
         source_registry=state.source_registry,
         dashboard_persistence=state.dashboard_persistence,
         derived_registry=state.derived_registry,
+        zmq_subscriber=state.zmq_subscriber,
     )
 
     # Override lifespan

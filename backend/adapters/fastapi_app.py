@@ -20,6 +20,11 @@ from sse_starlette.sse import EventSourceResponse
 from backend.core.data_store import DataPoint, DataStore
 from backend.core.source_registry import SourceRegistry
 from backend.core.derived_source import DerivedSource, DerivedSourceRegistry
+
+# Forward reference for type hint
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from backend.adapters.zmq_subscriber import ZMQSubscriber
 from backend.core.dashboard import (
     Dashboard,
     DashboardPersistence,
@@ -152,11 +157,16 @@ class DerivedSourceResponse(BaseModel):
     last_error: Optional[str] = None
 
 
+class UpdateControlRequest(BaseModel):
+    value: Any
+
+
 def create_app(
     data_store: DataStore,
     source_registry: SourceRegistry,
     dashboard_persistence: DashboardPersistence,
     derived_registry: Optional[DerivedSourceRegistry] = None,
+    zmq_subscriber: Optional["ZMQSubscriber"] = None,
 ) -> FastAPI:
     """
     Create and configure the FastAPI application.
@@ -353,6 +363,31 @@ def create_app(
                 source.type.value == "control"
                 and source.metadata.get("control_id") == control_id
             ):
+                return {
+                    "id": source.metadata.get("control_id"),
+                    "source_id": source.id,
+                    "widget": source.metadata.get("widget"),
+                    "default": source.metadata.get("default"),
+                    "value": source.metadata.get("value"),
+                    "options": source.metadata.get("options", {}),
+                }
+        raise HTTPException(status_code=404, detail="Control not found")
+
+    @app.put("/api/controls/{control_id}")
+    async def update_control(control_id: str, req: UpdateControlRequest) -> dict:
+        """Update a control's value and notify SDK clients."""
+        for source in source_registry.get_all():
+            if (
+                source.type.value == "control"
+                and source.metadata.get("control_id") == control_id
+            ):
+                # Update the stored value
+                source.metadata["value"] = req.value
+
+                # Notify SDK clients via ZMQ
+                if zmq_subscriber is not None:
+                    await zmq_subscriber.send_control_update(control_id, req.value)
+
                 return {
                     "id": source.metadata.get("control_id"),
                     "source_id": source.id,
