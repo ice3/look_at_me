@@ -1,8 +1,7 @@
 import { create } from 'zustand';
-import { devtools } from 'zustand/middleware';
 import type { DataPoint } from '../types';
 
-const MAX_POINTS_PER_SOURCE = 500; // Reduced for performance
+const MAX_POINTS_PER_SOURCE = 1000;
 
 interface DataState {
   // Data indexed by source_id
@@ -15,9 +14,9 @@ interface DataState {
   clearAll: () => void;
 }
 
+// No devtools here - too many updates would cause memory leaks
 export const useDataStore = create<DataState>()(
-  devtools(
-    (set, get) => ({
+  (set, get) => ({
   data: {},
 
   addDataPoint: (sourceId: string, point: DataPoint) => {
@@ -66,7 +65,4 @@ export const useDataStore = create<DataState>()(
   clearAll: () => {
     set({ data: {} });
   },
-    }),
-    { name: 'data-store' }
-  )
-);
+}));
